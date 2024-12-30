@@ -175,3 +175,10 @@ cython_debug/
 
 # uv config
 uv.lock
+
+# credentials
+client_secret_credentials.json
+token.pickle
+
+# audio folder
+audio/
