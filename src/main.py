@@ -42,13 +42,9 @@ response = request.execute()
 for item in response["items"]:
     video_id = item["contentDetails"]["videoId"]
     video_url = f"https://www.youtube.com/watch?v={video_id}"
-    print(video_url)
     yt_object = pytubefix.YouTube(video_url)
     video = yt_object.streams.get_audio_only()
     video_name = yt_object.title
-    # video_request = youtube.videos().list(part="snippet", id=video_id)
-    # video_response = video_request.execute()
-    # video_name = video_response["items"][0]["snippet"]["title"]
     video.download(output_path="audio", filename=video_name + ".m4a")
 
     break
