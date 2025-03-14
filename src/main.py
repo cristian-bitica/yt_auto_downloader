@@ -35,8 +35,9 @@ if not credentials or not credentials.valid:
             pickle.dump(credentials, f)
 
 youtube = build("youtube", "v3", credentials=credentials)
-
-request = youtube.playlistItems().list(part="contentDetails", playlistId="PLRUZV_kr2rb5VksCdf1RVVBEjwLUr5eE5")
+club = "PLRUZV_kr2rb5VksCdf1RVVBEjwLUr5eE5"
+kids = "PLRUZV_kr2rb7NWArcO5rg4iuNSat16bEm"
+request = youtube.playlistItems().list(part="contentDetails", playlistId=kids)
 response = request.execute()
 
 for item in response["items"]:
