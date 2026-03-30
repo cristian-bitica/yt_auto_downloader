@@ -1,7 +1,7 @@
 
 import os
 import pickle
-import pytubefix
+from pytubefix import YouTube
 from google.auth.transport.requests import Request
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
@@ -37,15 +37,22 @@ if not credentials or not credentials.valid:
 youtube = build("youtube", "v3", credentials=credentials)
 club = "PLRUZV_kr2rb5VksCdf1RVVBEjwLUr5eE5"
 kids = "PLRUZV_kr2rb7NWArcO5rg4iuNSat16bEm"
-request = youtube.playlistItems().list(part="contentDetails", playlistId=kids)
+request = youtube.playlistItems().list(part="contentDetails", playlistId=kids, maxResults=50)
 response = request.execute()
-
+print(len(response['items']))
 for item in response["items"]:
     video_id = item["contentDetails"]["videoId"]
-    video_url = f"https://www.youtube.com/watch?v={video_id}"
-    yt_object = pytubefix.YouTube(video_url)
-    video = yt_object.streams.get_audio_only()
+    video_url = f"https://youtu.be/{video_id}"  # &list={kids}&index=1"
+    yt_object = YouTube(video_url)
     video_name = yt_object.title
-    video.download(output_path="audio", filename=video_name + ".m4a")
+    fmt = 'mp3'
+    video = yt_object.streams.get_audio_only(subtype=fmt)
+    try:
+        video.download(output_path="audio", filename=video_name + f".{fmt}")
 
-    break
+    except AttributeError:
+        fmt = 'mp4'
+        video = yt_object.streams.get_audio_only()
+
+        video.download(output_path="audio", filename=video_name + f".{fmt}")
+    print(f"Downloaded {video_name}")
