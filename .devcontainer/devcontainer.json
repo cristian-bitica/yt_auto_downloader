@@ -12,18 +12,14 @@
 			"version": "latest"
 		}
 	},
-
 	// Features to add to the dev container. More info: https://containers.dev/features.
 	// "features": {},
-
 	// Use 'forwardPorts' to make a list of ports inside the container available locally.
 	"forwardPorts": [
 		8091
 	],
-
 	// Use 'postCreateCommand' to run commands after the container is created.
 	"postCreateCommand": "uv sync --no-cache",
-
 	// Configure tool-specific properties.
 	"customizations": {
 		"vscode": {
@@ -49,10 +45,9 @@
 				},
 				"workbench.settings.editor": "json",
 				"workbench.settings.openDefaultSettings": true,
-    			"workbench.settings.useSplitJSON": true,
+				"workbench.settings.useSplitJSON": true,
 				"debug.console.fontSize": 13,
 				"files.trimTrailingWhitespace": true,
-
 				// Git settings
 				"git.autofetch": true,
 				"git.confirmSync": false,
@@ -64,7 +59,6 @@
 				},
 				"explorer.excludeGitIgnore": false,
 				"explorer.autoReveal": true,
-
 				// Python settings
 				"python.terminal.activateEnvironment": true,
 				"python.analysis.autoFormatStrings": true,
@@ -76,7 +70,6 @@
 					"editor.formatOnSaveMode": "file",
 					"editor.defaultFormatter": "charliermarsh.ruff"
 				},
-
 				// Terminal settings
 				"terminal.integrated.fontSize": 13,
 				"terminal.integrated.shell.linux": "/bin/bash"
@@ -86,7 +79,6 @@
 				"rokoroku.vscode-theme-darcula",
 				"tamasfe.even-better-toml",
 				"github.vscode-github-actions",
-				"GitHub.copilot",
 				"PKief.material-icon-theme",
 				"charliermarsh.ruff",
 				"redhat.vscode-yaml",
@@ -94,7 +86,9 @@
 			]
 		}
 	},
-
+	"mounts": [
+		"type=bind,source=${localEnv:HOME}${localEnv:USERPROFILE}/.ssh,target=/home/vscode/.ssh,readonly"
+	],
 	// Uncomment to connect as root instead. More info: https://aka.ms/dev-containers-non-root.
 	// "remoteUser": "root"
 }

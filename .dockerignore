@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.git/
+audio/
+*token.pickle
+downloaded_history.txt
+.env
+.devcontainer/
