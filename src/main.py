@@ -11,6 +11,7 @@ CHECK_INTERVAL_SECONDS = 60 * 15  # Check every 15 minutes
 HISTORY_FILE = "downloaded_history.txt"
 DOWNLOAD_DIR = "audio"
 PLAYLIST_ID = os.getenv("PLAYLIST_ID", "PLRUZV_kr2rb7NWArcO5rg4iuNSat16bEm")  # Can be set via env var
+COOKIES_FILE = os.getenv("COOKIES_FILE", "cookies.txt")  # Export from browser, see README
 
 def load_history():
     """Load previously downloaded video IDs to avoid duplicates."""
@@ -65,6 +66,15 @@ def download_best_audio(video_id):
         "quiet": False,
         "no_warnings": False,
     }
+
+    # Pass browser cookies if available — required for age-restricted,
+    # members-only, or region-locked videos that work in a browser but not headlessly.
+    if os.path.exists(COOKIES_FILE):
+        print(f"Using cookies from: {COOKIES_FILE}")
+        ydl_opts["cookiefile"] = COOKIES_FILE
+    else:
+        print(f"No cookies file found at '{COOKIES_FILE}'. If you get 'video not available' errors, see README.")
+
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(video_url, download=True)

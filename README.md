@@ -30,6 +30,40 @@ Downloaded tracks are saved to the `audio/` directory. A `downloaded_history.txt
 
 ---
 
+## Fixing "Video Not Available" Errors
+
+yt-dlp runs headlessly without a browser session. YouTube sometimes blocks downloads of videos that require you to be logged in (music tracks, members-only content, age-restricted videos) even if the URL opens fine in your browser.
+
+The fix is to export your browser's YouTube cookies and give them to the service.
+
+### Step 1 — Export cookies from your browser
+
+Install the **[Get cookies.txt LOCALLY](https://chromewebstore.google.com/detail/get-cookiestxt-locally/cclelndahbckbenkjhflpdbgdldlbecc)** extension (Chrome/Edge/Brave) or equivalent for Firefox.
+
+1. Open [youtube.com](https://youtube.com) and make sure you're logged in.
+2. Click the extension icon → **Export** → save the file as `cookies.txt` in the project root.
+
+### Step 2 — Make it available
+
+**Locally:**
+```bash
+# cookies.txt in the project root is picked up automatically
+python src/main.py
+```
+
+**Docker / Docker Compose:**
+```bash
+# The compose file already mounts ./cookies.txt → /app/cookies.txt
+touch cookies.txt   # create the file first so Docker doesn't mount it as a directory
+# then replace it with your exported cookies
+docker compose up -d
+```
+
+> [!TIP]
+> YouTube cookies expire after ~1–2 years. If downloads start failing again, re-export `cookies.txt` and restart the container with `docker compose restart`.
+
+---
+
 ## Running Locally
 
 ### 1. Install dependencies
