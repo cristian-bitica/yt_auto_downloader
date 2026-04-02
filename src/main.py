@@ -1,16 +1,16 @@
 import os
 import pickle
 import time
-from pytubefix import YouTube
+import yt_dlp
 from google.auth.transport.requests import Request
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 
 # Configuration
-CHECK_INTERVAL_SECONDS = 60 * 15 # Check every 15 minutes
+CHECK_INTERVAL_SECONDS = 60 * 15  # Check every 15 minutes
 HISTORY_FILE = "downloaded_history.txt"
 DOWNLOAD_DIR = "audio"
-PLAYLIST_ID = os.getenv("PLAYLIST_ID", "PLRUZV_kr2rb7NWArcO5rg4iuNSat16bEm") # Can be set via env var
+PLAYLIST_ID = os.getenv("PLAYLIST_ID", "PLRUZV_kr2rb7NWArcO5rg4iuNSat16bEm")  # Can be set via env var
 
 def load_history():
     """Load previously downloaded video IDs to avoid duplicates."""
@@ -51,24 +51,24 @@ def get_credentials():
     return credentials
 
 def download_best_audio(video_id):
-    """Fetches the video and downloads the best quality audio stream."""
+    """Downloads the best available audio using yt-dlp (handles bot detection natively)."""
     video_url = f"https://youtu.be/{video_id}"
+    ydl_opts = {
+        # Best audio — converted to mp3 via ffmpeg post-processor
+        "format": "bestaudio/best",
+        "postprocessors": [{
+            "key": "FFmpegExtractAudio",
+            "preferredcodec": "mp3",
+            "preferredquality": "0",  # 0 = VBR best quality
+        }],
+        "outtmpl": os.path.join(DOWNLOAD_DIR, "%(title)s.%(ext)s"),
+        "quiet": False,
+        "no_warnings": False,
+    }
     try:
-        yt_object = YouTube(video_url)
-        video_name = yt_object.title
-        print(f"Downloading: {video_name}")
-        
-        # Filter for audio only streams and get the one with the highest bitrate (abr)
-        stream = yt_object.streams.filter(only_audio=True).order_by('abr').desc().first()
-        
-        if stream:
-            # We don't force .mp3 since the best audio format might be .webm or .mp4 (m4a).
-            # pytubefix will handle adding the correct extension automatically.
-            stream.download(output_path=DOWNLOAD_DIR)
-            print(f"Successfully downloaded {video_name} at {stream.abr} kbps")
-        else:
-            print(f"Failed to find any audio stream for {video_name}")
-            
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(video_url, download=True)
+            print(f"Successfully downloaded: {info.get('title', video_id)}")
     except Exception as e:
         print(f"Failed to download {video_url}. Error: {e}")
 

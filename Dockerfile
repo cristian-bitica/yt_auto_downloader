@@ -10,6 +10,10 @@ COPY --from=uv /uv /uvx /bin/
 # Set the working directory
 WORKDIR /app
 
+# Install ffmpeg (required by yt-dlp for audio post-processing / mp3 conversion)
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
 # Copy dependency files first
 COPY pyproject.toml uv.lock ./
 
