@@ -1,0 +1,25 @@
+services:
+  yt-downloader:
+    build: .
+    container_name: yt-auto-downloader
+    restart: unless-stopped
+
+    environment:
+      # Override this with your desired YouTube playlist ID
+      - PLAYLIST_ID=${PLAYLIST_ID:-PLRUZV_kr2rb7NWArcO5rg4iuNSat16bEm}
+      - PYTHONUNBUFFERED=1
+
+    # Port 8091 is only needed the very first time to complete the Google OAuth flow.
+    # After token.pickle is generated you can remove this port mapping.
+    ports:
+      - "8091:8091"
+
+    volumes:
+      # Downloaded audio files
+      - ./audio:/app/audio
+      # Google OAuth token — persisted so auth survives container restarts
+      - ./token.pickle:/app/token.pickle
+      # Tracks which videos have already been downloaded
+      - ./downloaded_history.txt:/app/downloaded_history.txt
+      # Your Google API client credentials (read-only, never modify at runtime)
+      - ./client_secret_credentials.json:/app/client_secret_credentials.json:ro
