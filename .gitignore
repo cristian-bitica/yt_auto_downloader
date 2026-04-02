@@ -182,4 +182,5 @@ token.pickle
 
 # audio folder
 audio/
-downloaded_history.txtcookies.txt
+downloaded_history.txt
+cookies.txt
