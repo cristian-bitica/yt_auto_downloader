@@ -183,3 +183,7 @@ downloaded_history.txt
 # swarmforge scratch and generated acceptance tests
 tmp/
 acceptance/generated/
+/tasks/
+token.pickle
+client_secret_credentials.json
+/features/

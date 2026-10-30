@@ -191,6 +191,26 @@ def test_download_best_audio_retry_without_js_runtime_omits_jsi(mock_detect, moc
     assert "jsi" not in extractor_args
 
 
+def test_download_best_audio_retries_after_signature_solving_error(mock_ydl):
+    """A signature-solving failure on the first download option must fall through to
+    the next configured option and still succeed, reusing the existing
+    FFmpegExtractAudio postprocessing rather than a different download/extraction path.
+    """
+    mock_ydl_class, mock_ydl_instance = mock_ydl
+    mock_ydl_instance.extract_info.side_effect = [
+        Exception("ERROR: Signature extraction failed: Some formats may be missing"),
+        {"title": "Test Song"},
+    ]
+
+    main.download_best_audio("test_video_id")
+
+    assert mock_ydl_class.call_count == 2
+    retry_opts = mock_ydl_class.call_args_list[1][0][0]
+    assert any(
+        pp.get("key") == "FFmpegExtractAudio" for pp in retry_opts["postprocessors"]
+    )
+
+
 def test_download_best_audio_default_has_no_extractor_args(mock_ydl):
     """A successful default-client download never sets extractor_args and does not retry."""
     mock_ydl_class, mock_ydl_instance = mock_ydl

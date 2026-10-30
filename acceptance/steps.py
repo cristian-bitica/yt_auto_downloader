@@ -86,12 +86,22 @@ def given_new_video_in_playlist(ctx, video_id):
 
 @step(r'^the service downloads the best available audio for "(?P<video_id>[^"]+)"$')
 def when_service_downloads_best_audio(ctx, video_id):
-    mock_class, mock_instance = _patch_youtube_dl(ctx, {"title": "Test Song"})
+    if ctx.data.get("simulate_signature_solving_error"):
+        mock_class, mock_instance = _patch_youtube_dl(
+            ctx,
+            side_effect=[
+                Exception("ERROR: Signature extraction failed: Some formats may be missing"),
+                {"title": "Test Song"},
+            ],
+        )
+    else:
+        mock_class, mock_instance = _patch_youtube_dl(ctx, {"title": "Test Song"})
 
     main.download_best_audio(video_id)
 
     ctx.data["download_ydl_opts"] = mock_class.call_args[0][0]
     ctx.data["download_extract_info_call"] = mock_instance.extract_info.call_args
+    ctx.data["download_extract_info_mock"] = mock_instance.extract_info
 
 
 @step(r"^the download does not use a cookies file or any stored authentication credentials$")
@@ -110,6 +120,24 @@ def then_audio_saved_to_download_directory(ctx):
     args, kwargs = ctx.data["download_extract_info_call"]
     assert kwargs.get("download") is True
     assert args[0] == f"https://youtu.be/{ctx.data['video_id']}"
+
+
+@step(r'^the first download option for "(?P<video_id>[^"]+)" fails with a signature solving error$')
+def given_first_option_fails_with_signature_error(ctx, video_id):
+    ctx.data["video_id"] = video_id
+    ctx.data["simulate_signature_solving_error"] = True
+
+
+@step(r'^the service tries the next configured download option for "(?P<video_id>[^"]+)"$')
+def then_tries_next_download_option(ctx, video_id):
+    assert ctx.data["download_extract_info_mock"].call_count >= 2
+
+
+@step(r"^the audio is downloaded successfully using the existing audio extraction post processing$")
+def then_audio_downloaded_with_existing_postprocessing(ctx):
+    opts = ctx.data["download_ydl_opts"]
+    postprocessors = opts.get("postprocessors", [])
+    assert any(pp.get("key") == "FFmpegExtractAudio" for pp in postprocessors)
 
 
 @step(r'^a new video "(?P<video_id>[^"]+)" marked as made for kids is found in the playlist$')
