@@ -103,6 +103,36 @@ def then_audio_saved_to_download_directory(ctx):
     assert kwargs.get("download") is True
 
 
+@step(r'^a new video "(?P<video_id>[^"]+)" marked as made for kids is found in the playlist$')
+def given_made_for_kids_video_in_playlist(ctx, video_id):
+    ctx.data["video_id"] = video_id
+
+
+@step(
+    r'^the service downloads the best available audio for "(?P<video_id>[^"]+)" '
+    r'using the tv_samsung player client with an available JavaScript runtime$'
+)
+def when_service_downloads_made_for_kids_audio(ctx, video_id):
+    ctx.exit_stack.enter_context(patch("src.main._detect_js_runtime", return_value="deno"))
+    mock_class, mock_instance = _patch_youtube_dl(ctx, {"title": "Kids Song"})
+
+    main.download_best_audio(video_id, player_client="tv_samsung")
+
+    ctx.data["download_ydl_opts"] = mock_class.call_args[0][0]
+    ctx.data["download_extract_info_call"] = mock_instance.extract_info.call_args
+
+
+@step(r"^the audio is downloaded successfully without presenting any authentication credentials$")
+def then_made_for_kids_audio_downloaded_without_credentials(ctx):
+    opts = ctx.data["download_ydl_opts"]
+    assert "cookiefile" not in opts
+    assert "username" not in opts
+    assert "password" not in opts
+    extractor_args = opts.get("extractor_args", {}).get("youtube", {})
+    assert extractor_args.get("player_client") == ["tv_samsung"]
+    assert extractor_args.get("jsi") == ["deno"]
+
+
 @step(r'^the playlist "(?P<playlist_id>[^"]+)" contains a new video$')
 def given_playlist_contains_new_video(ctx, playlist_id):
     ctx.data["playlist_id"] = playlist_id
