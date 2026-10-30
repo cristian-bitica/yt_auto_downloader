@@ -176,11 +176,10 @@ cython_debug/
 # uv config
 uv.lock
 
-# credentials
-client_secret_credentials.json
-token.pickle
-
 # audio folder
 audio/
 downloaded_history.txt
-cookies.txt
+
+# swarmforge scratch and generated acceptance tests
+tmp/
+acceptance/generated/
