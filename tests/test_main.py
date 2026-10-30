@@ -147,17 +147,14 @@ def test_detect_js_runtime_returns_none_when_unavailable(mock_which):
 
 
 @patch("src.main._detect_js_runtime", return_value="deno")
-@patch("src.main.yt_dlp.YoutubeDL")
-def test_download_best_audio_retries_with_tv_samsung_after_default_failure(mock_ydl_class, mock_detect):
+def test_download_best_audio_retries_with_tv_samsung_after_default_failure(mock_detect, mock_ydl):
     """yt-dlp cannot download made-for-kids videos with the default client.
 
     A failed default attempt must be retried once using the tv_samsung
     player client (with an available external JS runtime for signature
     decoding) before giving up, without presenting any stored credentials.
     """
-    mock_ydl_instance = MagicMock()
-    mock_ydl_class.return_value.__enter__ = MagicMock(return_value=mock_ydl_instance)
-    mock_ydl_class.return_value.__exit__ = MagicMock(return_value=False)
+    mock_ydl_class, mock_ydl_instance = mock_ydl
     mock_ydl_instance.extract_info.side_effect = [
         Exception("This video is not available"),
         {"title": "Kids Song"},
@@ -178,12 +175,9 @@ def test_download_best_audio_retries_with_tv_samsung_after_default_failure(mock_
 
 
 @patch("src.main._detect_js_runtime", return_value=None)
-@patch("src.main.yt_dlp.YoutubeDL")
-def test_download_best_audio_retry_without_js_runtime_omits_jsi(mock_ydl_class, mock_detect):
+def test_download_best_audio_retry_without_js_runtime_omits_jsi(mock_detect, mock_ydl):
     """When no external JS runtime is available, jsi is omitted but the client still applies."""
-    mock_ydl_instance = MagicMock()
-    mock_ydl_class.return_value.__enter__ = MagicMock(return_value=mock_ydl_instance)
-    mock_ydl_class.return_value.__exit__ = MagicMock(return_value=False)
+    mock_ydl_class, mock_ydl_instance = mock_ydl
     mock_ydl_instance.extract_info.side_effect = [
         Exception("This video is not available"),
         {"title": "Kids Song"},
@@ -197,12 +191,9 @@ def test_download_best_audio_retry_without_js_runtime_omits_jsi(mock_ydl_class, 
     assert "jsi" not in extractor_args
 
 
-@patch("src.main.yt_dlp.YoutubeDL")
-def test_download_best_audio_default_has_no_extractor_args(mock_ydl_class):
+def test_download_best_audio_default_has_no_extractor_args(mock_ydl):
     """A successful default-client download never sets extractor_args and does not retry."""
-    mock_ydl_instance = MagicMock()
-    mock_ydl_class.return_value.__enter__ = MagicMock(return_value=mock_ydl_instance)
-    mock_ydl_class.return_value.__exit__ = MagicMock(return_value=False)
+    mock_ydl_class, mock_ydl_instance = mock_ydl
     mock_ydl_instance.extract_info.return_value = {"title": "Test Song"}
 
     main.download_best_audio("test_video_id")
@@ -210,7 +201,3 @@ def test_download_best_audio_default_has_no_extractor_args(mock_ydl_class):
     assert mock_ydl_class.call_count == 1
     called_opts = mock_ydl_class.call_args[0][0]
     assert "extractor_args" not in called_opts
-
-
-
-
