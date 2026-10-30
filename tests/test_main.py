@@ -52,6 +52,22 @@ def test_download_best_audio_success(mock_ydl_class):
 
 
 @patch("src.main.yt_dlp.YoutubeDL")
+def test_download_best_audio_does_not_use_cookies_or_credentials(mock_ydl_class):
+    """Downloads must be fully anonymous: no cookies file and no auth options passed to yt-dlp."""
+    mock_ydl_instance = MagicMock()
+    mock_ydl_class.return_value.__enter__ = MagicMock(return_value=mock_ydl_instance)
+    mock_ydl_class.return_value.__exit__ = MagicMock(return_value=False)
+    mock_ydl_instance.extract_info.return_value = {"title": "Test Song"}
+
+    main.download_best_audio("test_video_id")
+
+    called_opts = mock_ydl_class.call_args[0][0]
+    assert "cookiefile" not in called_opts
+    assert "username" not in called_opts
+    assert "password" not in called_opts
+
+
+@patch("src.main.yt_dlp.YoutubeDL")
 def test_download_best_audio_handles_exception(mock_ydl_class, capsys):
     """Test that download errors are caught and logged without crashing the service."""
     mock_ydl_instance = MagicMock()
@@ -67,17 +83,67 @@ def test_download_best_audio_handles_exception(mock_ydl_class, capsys):
     assert "Network error" in captured.out
 
 
-@patch("src.main.os.path.exists")
-@patch("src.main.pickle.load")
-def test_get_credentials_existing_valid(mock_pickle_load, mock_exists, mocker):
-    """Test fetching credentials when a valid token already exists."""
-    mock_exists.return_value = True
-    mock_creds = MagicMock()
-    mock_creds.valid = True
-    mock_pickle_load.return_value = mock_creds
+@patch("src.main.yt_dlp.YoutubeDL")
+def test_list_playlist_video_ids_success(mock_ydl_class):
+    """Playlist listing uses yt-dlp flat extraction and returns video ids anonymously."""
+    mock_ydl_instance = MagicMock()
+    mock_ydl_class.return_value.__enter__ = MagicMock(return_value=mock_ydl_instance)
+    mock_ydl_class.return_value.__exit__ = MagicMock(return_value=False)
+    mock_ydl_instance.extract_info.return_value = {
+        "entries": [{"id": "vid1"}, {"id": "vid2"}, None]
+    }
 
-    mocker.patch("builtins.open", mock_open())
+    video_ids = main.list_playlist_video_ids("PL123")
 
-    creds = main.get_credentials()
-    assert creds == mock_creds
+    mock_ydl_instance.extract_info.assert_called_once_with(
+        "https://www.youtube.com/playlist?list=PL123", download=False
+    )
+    called_opts = mock_ydl_class.call_args[0][0]
+    assert called_opts["extract_flat"] is True
+    assert "cookiefile" not in called_opts
+    assert "username" not in called_opts
+    assert video_ids == ["vid1", "vid2"]
+
+
+@patch("src.main.yt_dlp.YoutubeDL")
+def test_list_playlist_video_ids_no_entries(mock_ydl_class):
+    """An empty or missing playlist returns an empty list instead of raising."""
+    mock_ydl_instance = MagicMock()
+    mock_ydl_class.return_value.__enter__ = MagicMock(return_value=mock_ydl_instance)
+    mock_ydl_class.return_value.__exit__ = MagicMock(return_value=False)
+    mock_ydl_instance.extract_info.return_value = {}
+
+    assert main.list_playlist_video_ids("PL123") == []
+
+
+def test_no_authentication_helpers_remain():
+    """The module must not expose OAuth/cookie-based credential helpers or file constants."""
+    assert not hasattr(main, "get_credentials")
+    assert not hasattr(main, "COOKIES_FILE")
+    assert not hasattr(main, "CLIENT_SECRET_FILE")
+    assert not hasattr(main, "TOKEN_FILE")
+
+
+@patch("src.main.list_playlist_video_ids")
+@patch("src.main.download_best_audio")
+def test_check_playlist_once_downloads_new_videos(mock_download, mock_list_ids):
+    """A single monitoring pass downloads only videos not already in history."""
+    mock_list_ids.return_value = ["known", "new_video"]
+
+    found_new = main.check_playlist_once({"known"})
+
+    mock_download.assert_called_once_with("new_video")
+    assert found_new is True
+
+
+@patch("src.main.list_playlist_video_ids")
+@patch("src.main.download_best_audio")
+def test_check_playlist_once_no_new_videos(mock_download, mock_list_ids):
+    """When every playlist video is already known, nothing is downloaded."""
+    mock_list_ids.return_value = ["known"]
+
+    found_new = main.check_playlist_once({"known"})
+
+    mock_download.assert_not_called()
+    assert found_new is False
 
