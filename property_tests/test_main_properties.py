@@ -71,3 +71,15 @@ def test_check_playlist_once_grows_monotonically(known_ids, playlist_ids):
     assert before <= downloaded_ids
     assert downloaded_ids == before | set(playlist_ids)
     assert found_new == bool(set(playlist_ids) - before)
+
+
+@given(available=st.sets(st.sampled_from(main.JS_RUNTIME_CANDIDATES)))
+def test_detect_js_runtime_returns_first_available_candidate_in_order(available):
+    """Whichever subset of JS_RUNTIME_CANDIDATES is available on PATH,
+    _detect_js_runtime always returns the earliest one in candidate order
+    (ordering stability), or None if none are available."""
+    with patch("shutil.which", side_effect=lambda name: f"/usr/bin/{name}" if name in available else None):
+        result = main._detect_js_runtime()
+
+    expected = next((candidate for candidate in main.JS_RUNTIME_CANDIDATES if candidate in available), None)
+    assert result == expected

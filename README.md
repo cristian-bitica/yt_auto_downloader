@@ -6,7 +6,8 @@ A continuous monitoring service that watches a YouTube playlist and automaticall
 
 1. On startup, it lists the playlist's videos anonymously via yt-dlp — no API key, OAuth, or cookies file is required.
 2. Any video not yet in the local download history is downloaded at the highest available audio bitrate, also anonymously.
-3. The service sleeps for **15 minutes** and repeats — forever.
+3. If a video is marked "made for kids", yt-dlp's default player client rejects it; the service automatically retries once using the `tv_samsung` player client (using an external JS runtime for signature decoding, if one is available on `PATH`) before giving up.
+4. The service sleeps for **15 minutes** and repeats — forever.
 
 Downloaded tracks are saved to the `audio/` directory. A `downloaded_history.txt` file prevents re-downloading files that already exist.
 
@@ -16,6 +17,7 @@ Downloaded tracks are saved to the `audio/` directory. A `downloaded_history.txt
 
 - Python 3.12+
 - [uv](https://github.com/astral-sh/uv) (for local development) or Docker + Docker Compose (for containerised deployment)
+- Optional: `deno`, `node`, or `bun` on `PATH` — improves success for "made for kids" videos, which need an external JS runtime for signature decoding. Without one, those videos may still fail to download.
 
 ---
 

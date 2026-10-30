@@ -60,10 +60,18 @@ def run_scenario(steps):
         ctx.close()
 
 
-def _patch_youtube_dl(ctx, return_value):
-    """Patch yt_dlp.YoutubeDL for the remainder of the scenario and return the mock class."""
+def _patch_youtube_dl(ctx, return_value=None, side_effect=None):
+    """Patch yt_dlp.YoutubeDL for the remainder of the scenario and return the mock class.
+
+    Exactly one of ``return_value`` (a single extract_info result) or
+    ``side_effect`` (an ordered sequence of results/exceptions, for retry
+    scenarios) should be given.
+    """
     mock_instance = MagicMock()
-    mock_instance.extract_info.return_value = return_value
+    if side_effect is not None:
+        mock_instance.extract_info.side_effect = side_effect
+    else:
+        mock_instance.extract_info.return_value = return_value
     mock_class = MagicMock()
     mock_class.return_value.__enter__ = MagicMock(return_value=mock_instance)
     mock_class.return_value.__exit__ = MagicMock(return_value=False)
@@ -102,6 +110,42 @@ def then_audio_saved_to_download_directory(ctx):
     args, kwargs = ctx.data["download_extract_info_call"]
     assert kwargs.get("download") is True
     assert args[0] == f"https://youtu.be/{ctx.data['video_id']}"
+
+
+@step(r'^a new video "(?P<video_id>[^"]+)" marked as made for kids is found in the playlist$')
+def given_made_for_kids_video_in_playlist(ctx, video_id):
+    ctx.data["video_id"] = video_id
+
+
+@step(
+    r'^the service downloads the best available audio for "(?P<video_id>[^"]+)" '
+    r'using the tv_samsung player client with an available JavaScript runtime$'
+)
+def when_service_downloads_made_for_kids_audio(ctx, video_id):
+    """The default player client rejects made-for-kids videos; the service
+    must transparently retry with tv_samsung (and an available JS runtime)
+    without the caller needing to know the video is made for kids up front.
+    """
+    ctx.exit_stack.enter_context(patch("src.main._detect_js_runtime", return_value="deno"))
+    mock_class, mock_instance = _patch_youtube_dl(
+        ctx, side_effect=[Exception("This video is not available"), {"title": "Kids Song"}]
+    )
+
+    main.download_best_audio(video_id)
+
+    ctx.data["download_ydl_opts"] = mock_class.call_args_list[-1][0][0]
+    ctx.data["download_extract_info_call"] = mock_instance.extract_info.call_args_list[-1]
+
+
+@step(r"^the audio is downloaded successfully without presenting any authentication credentials$")
+def then_made_for_kids_audio_downloaded_without_credentials(ctx):
+    opts = ctx.data["download_ydl_opts"]
+    assert "cookiefile" not in opts
+    assert "username" not in opts
+    assert "password" not in opts
+    extractor_args = opts.get("extractor_args", {}).get("youtube", {})
+    assert extractor_args.get("player_client") == ["tv_samsung"]
+    assert extractor_args.get("jsi") == ["deno"]
 
 
 @step(r'^the playlist "(?P<playlist_id>[^"]+)" contains a new video$')
