@@ -71,6 +71,17 @@ def _patch_youtube_dl(ctx, return_value):
     return mock_class, mock_instance
 
 
+def _patch_youtube_dl_with_side_effect(ctx, side_effect):
+    """Patch yt_dlp.YoutubeDL so extract_info follows an ordered side_effect sequence."""
+    mock_instance = MagicMock()
+    mock_instance.extract_info.side_effect = side_effect
+    mock_class = MagicMock()
+    mock_class.return_value.__enter__ = MagicMock(return_value=mock_instance)
+    mock_class.return_value.__exit__ = MagicMock(return_value=False)
+    ctx.exit_stack.enter_context(patch("src.main.yt_dlp.YoutubeDL", mock_class))
+    return mock_class, mock_instance
+
+
 @step(r'^a new video "(?P<video_id>[^"]+)" is found in the playlist$')
 def given_new_video_in_playlist(ctx, video_id):
     ctx.data["video_id"] = video_id
@@ -113,13 +124,19 @@ def given_made_for_kids_video_in_playlist(ctx, video_id):
     r'using the tv_samsung player client with an available JavaScript runtime$'
 )
 def when_service_downloads_made_for_kids_audio(ctx, video_id):
+    """The default player client rejects made-for-kids videos; the service
+    must transparently retry with tv_samsung (and an available JS runtime)
+    without the caller needing to know the video is made for kids up front.
+    """
     ctx.exit_stack.enter_context(patch("src.main._detect_js_runtime", return_value="deno"))
-    mock_class, mock_instance = _patch_youtube_dl(ctx, {"title": "Kids Song"})
+    mock_class, mock_instance = _patch_youtube_dl_with_side_effect(
+        ctx, [Exception("This video is not available"), {"title": "Kids Song"}]
+    )
 
-    main.download_best_audio(video_id, player_client="tv_samsung")
+    main.download_best_audio(video_id)
 
-    ctx.data["download_ydl_opts"] = mock_class.call_args[0][0]
-    ctx.data["download_extract_info_call"] = mock_instance.extract_info.call_args
+    ctx.data["download_ydl_opts"] = mock_class.call_args_list[-1][0][0]
+    ctx.data["download_extract_info_call"] = mock_instance.extract_info.call_args_list[-1]
 
 
 @step(r"^the audio is downloaded successfully without presenting any authentication credentials$")
