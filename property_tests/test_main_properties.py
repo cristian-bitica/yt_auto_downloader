@@ -83,3 +83,23 @@ def test_detect_js_runtime_returns_first_available_candidate_in_order(available)
 
     expected = next((candidate for candidate in main.JS_RUNTIME_CANDIDATES if candidate in available), None)
     assert result == expected
+
+
+@given(failure_message=st.text(min_size=1, max_size=200))
+def test_download_best_audio_falls_through_on_any_first_failure(failure_message):
+    """Whatever the first download option's failure reason (invariant: the
+    retry fallback does not depend on parsing or matching specific error
+    text), a second, successful attempt reuses the existing
+    FFmpegExtractAudio postprocessing rather than a different path."""
+    mock_instance = MagicMock()
+    mock_instance.extract_info.side_effect = [Exception(failure_message), {"title": "Test Song"}]
+    mock_class = MagicMock()
+    mock_class.return_value.__enter__ = MagicMock(return_value=mock_instance)
+    mock_class.return_value.__exit__ = MagicMock(return_value=False)
+
+    with patch("src.main.yt_dlp.YoutubeDL", mock_class):
+        main.download_best_audio("any_video_id")
+
+    assert mock_class.call_count == 2
+    retry_opts = mock_class.call_args_list[1][0][0]
+    assert any(pp.get("key") == "FFmpegExtractAudio" for pp in retry_opts["postprocessors"])
