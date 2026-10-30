@@ -131,6 +131,8 @@ def given_first_option_fails_with_signature_error(ctx, video_id):
 @step(r'^the service tries the next configured download option for "(?P<video_id>[^"]+)"$')
 def then_tries_next_download_option(ctx, video_id):
     assert ctx.data["download_extract_info_mock"].call_count >= 2
+    retry_extractor_args = ctx.data["download_ydl_opts"].get("extractor_args", {}).get("youtube", {})
+    assert retry_extractor_args.get("player_client") == ["tv_samsung"]
 
 
 @step(r"^the audio is downloaded successfully using the existing audio extraction post processing$")
