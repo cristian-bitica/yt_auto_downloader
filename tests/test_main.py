@@ -201,7 +201,3 @@ def test_download_best_audio_default_has_no_extractor_args(mock_ydl):
     assert mock_ydl_class.call_count == 1
     called_opts = mock_ydl_class.call_args[0][0]
     assert "extractor_args" not in called_opts
-
-
-
-

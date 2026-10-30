@@ -60,21 +60,18 @@ def run_scenario(steps):
         ctx.close()
 
 
-def _patch_youtube_dl(ctx, return_value):
-    """Patch yt_dlp.YoutubeDL for the remainder of the scenario and return the mock class."""
-    mock_instance = MagicMock()
-    mock_instance.extract_info.return_value = return_value
-    mock_class = MagicMock()
-    mock_class.return_value.__enter__ = MagicMock(return_value=mock_instance)
-    mock_class.return_value.__exit__ = MagicMock(return_value=False)
-    ctx.exit_stack.enter_context(patch("src.main.yt_dlp.YoutubeDL", mock_class))
-    return mock_class, mock_instance
+def _patch_youtube_dl(ctx, return_value=None, side_effect=None):
+    """Patch yt_dlp.YoutubeDL for the remainder of the scenario and return the mock class.
 
-
-def _patch_youtube_dl_with_side_effect(ctx, side_effect):
-    """Patch yt_dlp.YoutubeDL so extract_info follows an ordered side_effect sequence."""
+    Exactly one of ``return_value`` (a single extract_info result) or
+    ``side_effect`` (an ordered sequence of results/exceptions, for retry
+    scenarios) should be given.
+    """
     mock_instance = MagicMock()
-    mock_instance.extract_info.side_effect = side_effect
+    if side_effect is not None:
+        mock_instance.extract_info.side_effect = side_effect
+    else:
+        mock_instance.extract_info.return_value = return_value
     mock_class = MagicMock()
     mock_class.return_value.__enter__ = MagicMock(return_value=mock_instance)
     mock_class.return_value.__exit__ = MagicMock(return_value=False)
@@ -129,8 +126,8 @@ def when_service_downloads_made_for_kids_audio(ctx, video_id):
     without the caller needing to know the video is made for kids up front.
     """
     ctx.exit_stack.enter_context(patch("src.main._detect_js_runtime", return_value="deno"))
-    mock_class, mock_instance = _patch_youtube_dl_with_side_effect(
-        ctx, [Exception("This video is not available"), {"title": "Kids Song"}]
+    mock_class, mock_instance = _patch_youtube_dl(
+        ctx, side_effect=[Exception("This video is not available"), {"title": "Kids Song"}]
     )
 
     main.download_best_audio(video_id)
