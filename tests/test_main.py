@@ -1,6 +1,5 @@
 import os
-import pytest
-from unittest.mock import patch, mock_open, MagicMock, call
+from unittest.mock import mock_open, patch
 
 import src.main as main
 
@@ -29,12 +28,9 @@ def test_save_to_history(mocker):
     m_open().write.assert_called_once_with("video3\n")
 
 
-@patch("src.main.yt_dlp.YoutubeDL")
-def test_download_best_audio_success(mock_ydl_class):
+def test_download_best_audio_success(mock_ydl):
     """Test that yt-dlp is called with the correct options and downloads successfully."""
-    mock_ydl_instance = MagicMock()
-    mock_ydl_class.return_value.__enter__ = MagicMock(return_value=mock_ydl_instance)
-    mock_ydl_class.return_value.__exit__ = MagicMock(return_value=False)
+    mock_ydl_class, mock_ydl_instance = mock_ydl
     mock_ydl_instance.extract_info.return_value = {"title": "Test Song"}
 
     main.download_best_audio("test_video_id")
@@ -51,12 +47,9 @@ def test_download_best_audio_success(mock_ydl_class):
     assert called_opts["postprocessors"][0]["preferredcodec"] == "mp3"
 
 
-@patch("src.main.yt_dlp.YoutubeDL")
-def test_download_best_audio_does_not_use_cookies_or_credentials(mock_ydl_class):
+def test_download_best_audio_does_not_use_cookies_or_credentials(mock_ydl):
     """Downloads must be fully anonymous: no cookies file and no auth options passed to yt-dlp."""
-    mock_ydl_instance = MagicMock()
-    mock_ydl_class.return_value.__enter__ = MagicMock(return_value=mock_ydl_instance)
-    mock_ydl_class.return_value.__exit__ = MagicMock(return_value=False)
+    mock_ydl_class, mock_ydl_instance = mock_ydl
     mock_ydl_instance.extract_info.return_value = {"title": "Test Song"}
 
     main.download_best_audio("test_video_id")
@@ -67,12 +60,9 @@ def test_download_best_audio_does_not_use_cookies_or_credentials(mock_ydl_class)
     assert "password" not in called_opts
 
 
-@patch("src.main.yt_dlp.YoutubeDL")
-def test_download_best_audio_handles_exception(mock_ydl_class, capsys):
+def test_download_best_audio_handles_exception(mock_ydl, capsys):
     """Test that download errors are caught and logged without crashing the service."""
-    mock_ydl_instance = MagicMock()
-    mock_ydl_class.return_value.__enter__ = MagicMock(return_value=mock_ydl_instance)
-    mock_ydl_class.return_value.__exit__ = MagicMock(return_value=False)
+    _mock_ydl_class, mock_ydl_instance = mock_ydl
     mock_ydl_instance.extract_info.side_effect = Exception("Network error")
 
     # Should not raise — the service must keep running even if one download fails
@@ -83,12 +73,9 @@ def test_download_best_audio_handles_exception(mock_ydl_class, capsys):
     assert "Network error" in captured.out
 
 
-@patch("src.main.yt_dlp.YoutubeDL")
-def test_list_playlist_video_ids_success(mock_ydl_class):
+def test_list_playlist_video_ids_success(mock_ydl):
     """Playlist listing uses yt-dlp flat extraction and returns video ids anonymously."""
-    mock_ydl_instance = MagicMock()
-    mock_ydl_class.return_value.__enter__ = MagicMock(return_value=mock_ydl_instance)
-    mock_ydl_class.return_value.__exit__ = MagicMock(return_value=False)
+    mock_ydl_class, mock_ydl_instance = mock_ydl
     mock_ydl_instance.extract_info.return_value = {
         "entries": [{"id": "vid1"}, {"id": "vid2"}, None]
     }
@@ -105,12 +92,9 @@ def test_list_playlist_video_ids_success(mock_ydl_class):
     assert video_ids == ["vid1", "vid2"]
 
 
-@patch("src.main.yt_dlp.YoutubeDL")
-def test_list_playlist_video_ids_no_entries(mock_ydl_class):
+def test_list_playlist_video_ids_no_entries(mock_ydl):
     """An empty or missing playlist returns an empty list instead of raising."""
-    mock_ydl_instance = MagicMock()
-    mock_ydl_class.return_value.__enter__ = MagicMock(return_value=mock_ydl_instance)
-    mock_ydl_class.return_value.__exit__ = MagicMock(return_value=False)
+    _mock_ydl_class, mock_ydl_instance = mock_ydl
     mock_ydl_instance.extract_info.return_value = {}
 
     assert main.list_playlist_video_ids("PL123") == []

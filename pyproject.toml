@@ -15,6 +15,7 @@ dependencies = [
     "pytest-cov==5.0.0",
     "mypy==1.14.0",
     "yt-dlp>=2024.11.18",
+    "hypothesis==6.170.14",
 ]
 
 [tool.pytest.ini_options]

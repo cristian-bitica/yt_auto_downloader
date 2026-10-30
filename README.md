@@ -104,7 +104,14 @@ docker compose down
 ## Running Tests
 
 ```bash
-.venv/bin/pytest tests/
+# Unit tests
+uv run pytest tests/ -q
+
+# Gherkin acceptance tests (parses features/*.feature, generates, then runs)
+bash acceptance/run_acceptance.sh
+
+# Property-based tests (separate explicit step; invariants, round trips, ordering)
+uv run pytest property_tests/ -q
 ```
 
 ---
@@ -116,7 +123,15 @@ yt_auto_downloader/
 ├── src/
 │   └── main.py                      # Main monitoring service
 ├── tests/
+│   ├── conftest.py                  # Shared pytest fixtures (e.g. mocked yt-dlp)
 │   └── test_main.py                 # Unit tests (pytest)
+├── property_tests/
+│   └── test_main_properties.py      # Property-based tests (pytest + Hypothesis)
+├── acceptance/
+│   ├── generate_tests.py            # Gherkin IR -> generated pytest modules
+│   ├── steps.py                     # Step handler registry for generated tests
+│   └── run_acceptance.sh            # Full acceptance pipeline entrypoint
+├── features/                        # Gherkin acceptance feature files
 ├── audio/                           # Downloaded audio files (gitignored)
 ├── downloaded_history.txt           # Download history (gitignored)
 ├── Dockerfile
