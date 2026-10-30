@@ -114,6 +114,11 @@ bash acceptance/run_acceptance.sh
 
 # Property-based tests (separate explicit step; invariants, round trips, ordering)
 uv run pytest property_tests/ -q
+
+# Soft Gherkin acceptance mutation (APS gherkin-mutator, per feature file)
+gherkin-mutator --feature features/<area>/<name>.feature \
+  --work-dir ./tmp/acc-mutation/<name> --workers 4 --level soft \
+  --runner-worker "uv run python3 -m acceptance.mutation_runner_worker"
 ```
 
 ---
@@ -132,6 +137,7 @@ yt_auto_downloader/
 ├── acceptance/
 │   ├── generate_tests.py            # Gherkin IR -> generated pytest modules
 │   ├── steps.py                     # Step handler registry for generated tests
+│   ├── mutation_runner_worker.py    # Runner-worker adapter for gherkin-mutator
 │   └── run_acceptance.sh            # Full acceptance pipeline entrypoint
 ├── features/                        # Gherkin acceptance feature files
 ├── audio/                           # Downloaded audio files (gitignored)
