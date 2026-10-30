@@ -107,8 +107,9 @@ def then_download_is_anonymous(ctx):
 def then_audio_saved_to_download_directory(ctx):
     opts = ctx.data["download_ydl_opts"]
     assert opts["outtmpl"].startswith(main.DOWNLOAD_DIR + os.sep)
-    _args, kwargs = ctx.data["download_extract_info_call"]
+    args, kwargs = ctx.data["download_extract_info_call"]
     assert kwargs.get("download") is True
+    assert args[0] == f"https://youtu.be/{ctx.data['video_id']}"
 
 
 @step(r'^a new video "(?P<video_id>[^"]+)" marked as made for kids is found in the playlist$')
@@ -151,16 +152,18 @@ def then_made_for_kids_audio_downloaded_without_credentials(ctx):
 def given_playlist_contains_new_video(ctx, playlist_id):
     ctx.data["playlist_id"] = playlist_id
     ctx.data["expected_video_id"] = "new_video_1"
-    mock_class, _mock_instance = _patch_youtube_dl(
+    mock_class, mock_instance = _patch_youtube_dl(
         ctx, {"entries": [{"id": ctx.data["expected_video_id"]}]}
     )
     ctx.data["list_mock_ydl_class"] = mock_class
+    ctx.data["list_mock_ydl_instance"] = mock_instance
 
 
 @step(r"^the service checks the playlist for new videos$")
 def when_service_checks_playlist(ctx):
     ctx.data["video_ids"] = main.list_playlist_video_ids(ctx.data["playlist_id"])
     ctx.data["list_ydl_opts"] = ctx.data["list_mock_ydl_class"].call_args[0][0]
+    ctx.data["list_extract_info_call"] = ctx.data["list_mock_ydl_instance"].extract_info.call_args
 
 
 @step(r"^the service lists the new video without presenting any authentication credentials$")
@@ -170,6 +173,9 @@ def then_lists_video_without_credentials(ctx):
     assert "cookiefile" not in opts
     assert "username" not in opts
     assert not hasattr(main, "get_credentials")
+    args, _kwargs = ctx.data["list_extract_info_call"]
+    playlist_id = ctx.data["playlist_id"]
+    assert args[0] == f"https://www.youtube.com/playlist?list={playlist_id}"
 
 
 @step(r"^no OAuth client secret file, token file, or cookies file exists on disk$")
