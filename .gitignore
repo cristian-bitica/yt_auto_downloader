@@ -174,11 +174,11 @@ cython_debug/
 .DS_Store
 
 # uv config
-uv.lock
 
 # audio folder
 audio/
 downloaded_history.txt
+data/
 
 # swarmforge scratch and generated acceptance tests
 tmp/

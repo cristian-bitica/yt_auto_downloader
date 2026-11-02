@@ -3,7 +3,9 @@ __pycache__/
 .pytest_cache/
 .git/
 audio/
+data/
 *token.pickle
+client_secret_credentials.json
 downloaded_history.txt
 .env
 .devcontainer/

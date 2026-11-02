@@ -17,3 +17,10 @@ def mock_ydl():
         mock_class.return_value.__enter__ = MagicMock(return_value=mock_instance)
         mock_class.return_value.__exit__ = MagicMock(return_value=False)
         yield mock_class, mock_instance
+
+
+@pytest.fixture(autouse=True)
+def isolated_history_file(tmp_path):
+    """Keep tests from writing to the real download history."""
+    with patch("src.main.HISTORY_FILE", str(tmp_path / "history.txt")):
+        yield

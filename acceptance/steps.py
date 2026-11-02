@@ -86,16 +86,7 @@ def given_new_video_in_playlist(ctx, video_id):
 
 @step(r'^the service downloads the best available audio for "(?P<video_id>[^"]+)"$')
 def when_service_downloads_best_audio(ctx, video_id):
-    if ctx.data.get("simulate_signature_solving_error"):
-        mock_class, mock_instance = _patch_youtube_dl(
-            ctx,
-            side_effect=[
-                Exception("ERROR: Signature extraction failed: Some formats may be missing"),
-                {"title": "Test Song"},
-            ],
-        )
-    else:
-        mock_class, mock_instance = _patch_youtube_dl(ctx, {"title": "Test Song"})
+    mock_class, mock_instance = _patch_youtube_dl(ctx, {"title": "Test Song"})
 
     main.download_best_audio(video_id)
 
@@ -122,17 +113,44 @@ def then_audio_saved_to_download_directory(ctx):
     assert args[0] == f"https://youtu.be/{ctx.data['video_id']}"
 
 
-@step(r'^the first download option for "(?P<video_id>[^"]+)" fails with a signature solving error$')
-def given_first_option_fails_with_signature_error(ctx, video_id):
+@step(r'^the first download attempt for "(?P<video_id>[^"]+)" fails with a signature solving error$')
+def given_first_attempt_fails_with_signature_error(ctx, video_id):
     ctx.data["video_id"] = video_id
-    ctx.data["simulate_signature_solving_error"] = True
 
 
-@step(r'^the service tries the next configured download option for "(?P<video_id>[^"]+)"$')
-def then_tries_next_download_option(ctx, video_id):
-    assert ctx.data["download_extract_info_mock"].call_count >= 2
-    retry_extractor_args = ctx.data["download_ydl_opts"].get("extractor_args", {}).get("youtube", {})
-    assert retry_extractor_args.get("player_client") == ["tv_samsung"]
+@step(r"^the service checks the playlist again after the retry delay$")
+def when_service_checks_playlist_again_after_delay(ctx):
+    """Run two real monitoring passes, the second once the backoff has expired."""
+    video_id = ctx.data["video_id"]
+    mock_class, mock_instance = _patch_youtube_dl(
+        ctx,
+        side_effect=[
+            {"entries": [{"id": video_id}]},
+            Exception("ERROR: Signature extraction failed: Some formats may be missing"),
+            {"entries": [{"id": video_id}]},
+            {"title": "Test Song"},
+        ],
+    )
+    saved = []
+    ctx.exit_stack.enter_context(patch("src.main.save_to_history", saved.append))
+    downloaded_ids = set()
+    failures = {}
+
+    main.check_playlist_once(downloaded_ids, failures)
+    ctx.data["recorded_after_first_attempt"] = set(downloaded_ids) | set(saved)
+
+    failures[video_id]["next_attempt_at"] = 0
+    main.check_playlist_once(downloaded_ids, failures)
+
+    ctx.data["recorded_after_retry"] = set(saved)
+    ctx.data["download_ydl_opts"] = mock_class.call_args_list[-1][0][0]
+    ctx.data["download_extract_info_call"] = mock_instance.extract_info.call_args_list[-1]
+
+
+@step(r'^"(?P<video_id>[^"]+)" is only recorded as downloaded after the successful attempt$')
+def then_only_recorded_after_success(ctx, video_id):
+    assert ctx.data["recorded_after_first_attempt"] == set()
+    assert ctx.data["recorded_after_retry"] == {video_id}
 
 
 @step(r"^the audio is downloaded successfully using the existing audio extraction post processing$")
@@ -149,22 +167,20 @@ def given_made_for_kids_video_in_playlist(ctx, video_id):
 
 @step(
     r'^the service downloads the best available audio for "(?P<video_id>[^"]+)" '
-    r'using the tv_samsung player client with an available JavaScript runtime$'
+    r"using yt-dlp's default player clients with a JavaScript runtime available$"
 )
 def when_service_downloads_made_for_kids_audio(ctx, video_id):
-    """The default player client rejects made-for-kids videos; the service
-    must transparently retry with tv_samsung (and an available JS runtime)
-    without the caller needing to know the video is made for kids up front.
+    """yt-dlp's default clients serve made-for-kids videos when a JS runtime is
+    available, so the service neither selects a client nor needs to know the
+    video is made for kids up front.
     """
-    ctx.exit_stack.enter_context(patch("src.main._detect_js_runtime", return_value="deno"))
-    mock_class, mock_instance = _patch_youtube_dl(
-        ctx, side_effect=[Exception("This video is not available"), {"title": "Kids Song"}]
-    )
+    assert "deno" in main.REQUIRED_TOOLS
+    mock_class, mock_instance = _patch_youtube_dl(ctx, {"title": "Kids Song"})
 
     main.download_best_audio(video_id)
 
-    ctx.data["download_ydl_opts"] = mock_class.call_args_list[-1][0][0]
-    ctx.data["download_extract_info_call"] = mock_instance.extract_info.call_args_list[-1]
+    ctx.data["download_ydl_opts"] = mock_class.call_args[0][0]
+    ctx.data["download_extract_info_call"] = mock_instance.extract_info.call_args
 
 
 @step(r"^the audio is downloaded successfully without presenting any authentication credentials$")
@@ -173,9 +189,7 @@ def then_made_for_kids_audio_downloaded_without_credentials(ctx):
     assert "cookiefile" not in opts
     assert "username" not in opts
     assert "password" not in opts
-    extractor_args = opts.get("extractor_args", {}).get("youtube", {})
-    assert extractor_args.get("player_client") == ["tv_samsung"]
-    assert extractor_args.get("jsi") == ["deno"]
+    assert "extractor_args" not in opts
 
 
 @step(r'^the playlist "(?P<playlist_id>[^"]+)" contains a new video$')
